@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>아라 아일랜드: 통합 타이쿤 시뮬레이터</title>
+    <style>
+        :root {
+            --primary: #ff9f43;
+            --secondary: #54a0ff;
+            --success: #1dd1a1;
+            --bg: #f1f2f6;
+            --panel: #ffffff;
+            --text: #2f3542;
+            --border: #dfe4ea;
+        }
+        body { font-family: 'Apple SD Gothic Neo', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; background: var(--panel); padding: 20px; border-radius: 15px; box-shadow: 0 10px 20px rgba(0,0,0,0.05); }
+        
+        /* Launcher */
+        #launcher { text-align: center; padding: 50px 0; }
+        .mode-card { display: inline-block; width: 200px; padding: 30px; margin: 10px; border: 2px solid var(--border); border-radius: 15px; cursor: pointer; transition: 0.3s; background: white; }
+        .mode-card:hover { transform: translateY(-5px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); border-color: var(--primary); }
+        .mode-icon { font-size: 3rem; margin-bottom: 10px; display: block; }
+        .mode-title { font-weight: bold; font-size: 1.2rem; }
+
+        /* Navigation */
+        .app-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .back-btn { padding: 8px 15px; background: #636e72; color: white; border: none; border-radius: 5px; cursor: pointer; }
+
+        .nav-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid var(--border); padding-bottom: 10px; }
+        .nav-btn { padding: 10px 20px; border: none; background: #eee; border-radius: 8px; cursor: pointer; font-weight: bold; color: #777; transition: 0.3s; }
+        .nav-btn.active { background: var(--primary); color: white; }
+        .nav-btn.farm-active { background: var(--success); color: white; } /* Farm Style */
+        
+        /* Screens */
+        .mode-container { display: none; }
+        .mode-container.active { display: block; }
+        .screen { display: none; }
+        .screen.active { display: block; }
+
+        /* Grid Layouts */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+        /* Tables & Inputs */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.95rem; }
+        th, td { border: 1px solid var(--border); padding: 8px; text-align: center; }
+        th { background: #fafafa; }
+        input[type="number"] { width: 70px; padding: 5px; border: 1px solid #ccc; border-radius: 4px; text-align: center; }
+
+        /* Common Elements */
+        .btn { width: 100%; padding: 12px; background: var(--secondary); color: white; border: none; border-radius: 8px; font-size: 1.1em; cursor: pointer; margin-top: 10px; }
+        .btn-green { background: var(--success); }
+        .result-box { background: #2f3542; color: white; padding: 20px; border-radius: 10px; text-align: center; margin-top: 20px; }
+        .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 20px; }
+        .stat-item { background: rgba(255,255,255,0.1); padding: 15px; border-radius: 8px; }
+        .stat-value { font-size: 1.5em; font-weight: bold; color: var(--primary); }
+        .farm-value { color: var(--success); }
+        
+        /* Burger specific */
+        .recipe-list { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; }
+        .recipe-card { min-width: 120px; height: 120px; border: 2px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer; transition: 0.2s; position: relative; }
+        .recipe-card.selected { border-color: var(--primary); background: #fff3e0; border-width: 3px; }
+        .burger-stack { border: 2px dashed #ccc; padding: 10px; min-height: 250px; display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; background: #fafafa; border-radius: 8px; }
+        .layer { width: 80%; padding: 8px; text-align: center; border-radius: 4px; font-size: 0.9em; font-weight: bold; color: #333; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    
+    <div id="launcher" class="active">
+        <h1>🏝️ 아라 아일랜드 시뮬레이터</h1>
+        <p>실행할 시뮬레이션 모드를 선택하세요.</p>
+        
+        <div class="mode-card" onclick="startMode('burger')">
+            <span class="mode-icon">🍔</span>
+            <span class="mode-title">햄버거 가게<br>시뮬레이터</span>
+        </div>
+
+        <div class="mode-card" onclick="startMode('farm')">
+            <span class="mode-icon">🌾</span>
+            <span class="mode-title">농작물 재배<br>시뮬레이터</span>
+        </div>
+    </div>
+
+    <div id="app-burger" class="mode-container">
+        <div class="app-header">
+            <h2>🍔 햄버거 수익 시뮬레이터</h2>
+            <button class="back-btn" onclick="goHome()">🏠 메인으로</button>
+        </div>
+        
+        <div class="nav-tabs">
+            <button class="nav-btn active" onclick="switchBurgerScreen('settings', this)">1. 재료 단가 설정</button>
+            <button class="nav-btn" onclick="switchBurgerScreen('recipes', this)">2. 레시피 개발</button>
+            <button class="nav-btn" onclick="switchBurgerScreen('simulation', this)">3. 수익 시뮬레이션</button>
+        </div>
+
+        <div id="b-screen-settings" class="screen active">
+            <p>각 재료의 판매 가격을 지정하세요.</p>
+            <div style="height: 400px; overflow-y: auto;">
+                <table id="ingredient-table">
+                    <thead><tr><th>분류</th><th>재료명</th><th>현재 단가(원)</th></tr></thead>
+                    <tbody id="ing-tbody"></tbody>
+                </table>
+            </div>
+            <button class="btn" onclick="switchBurgerScreen('recipes')">다음: 레시피 개발</button>
+        </div>
+
+        <div id="b-screen-recipes" class="screen">
+            <p>판매할 햄버거 레시피를 등록하세요. (최대 10개)</p>
+            <div class="recipe-list" id="recipe-slots"></div>
+            <div class="grid-2" style="margin-top: 20px;">
+                <div>
+                    <h3>현재 햄버거 구성</h3>
+                    <div class="burger-stack" id="editor-stack"><div style="color:#aaa;">재료를 추가해주세요</div></div>
+                    <div style="text-align:right; margin-top:5px;">예상가: <span id="current-price" style="color:var(--primary); font-weight:bold;">0</span>원</div>
+                </div>
+                <div>
+                    <h3>재료 창고</h3>
+                    <select id="cat-filter" onchange="renderEditorIngredients()" style="padding:5px; margin-bottom:10px;"><option value="all">전체</option><option value="가공품">가공품</option><option value="고기">고기</option><option value="채소">채소</option><option value="향신료">향신료</option></select>
+                    <div class="grid-3" id="editor-ing-list" style="height: 300px; overflow-y: auto; align-content: start;"></div>
+                </div>
+            </div>
+            <button class="btn btn-green" onclick="saveRecipe()">레시피 저장하기</button>
+        </div>
+
+        <div id="b-screen-simulation" class="screen">
+            <div class="grid-2" style="background:#fff; padding:20px; border-radius:10px; border:1px solid #ddd;">
+                <div><label>⏰ 가게 오픈 시간 (초)</label><input type="number" id="sim-duration" value="180" style="width:100%;"></div>
+                <div><label>🏃 손님 리젠 시간 (초)</label><input type="number" id="sim-regen" value="5" style="width:100%;"></div>
+            </div>
+            <button class="btn btn-green" onclick="runBurgerSimulation()">시뮬레이션 시작</button>
+            <div id="b-sim-result" style="display:none;">
+                <div class="result-box">
+                    <div class="stat-grid">
+                        <div class="stat-item"><div>방문객</div><div class="stat-value" id="res-customers">0명</div></div>
+                        <div class="stat-item"><div>판매량</div><div class="stat-value" id="res-sold">0개</div></div>
+                        <div class="stat-item"><div>매출</div><div class="stat-value" id="res-revenue">0원</div></div>
+                        <div class="stat-item"><div>객단가</div><div class="stat-value" id="res-avg">0원</div></div>
+                    </div>
+                </div>
+                <h3>판매 내역</h3>
+                <table><thead><tr><th>메뉴</th><th>단가</th><th>수량</th><th>매출</th></tr></thead><tbody id="res-detail-tbody"></tbody></table>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="app-farm" class="mode-container">
+        <div class="app-header">
+            <h2>🌾 농작물 재배 시뮬레이터</h2>
+            <button class="back-btn" onclick="goHome()">🏠 메인으로</button>
+        </div>
+
+        <div class="nav-tabs">
+            <button class="nav-btn farm-active" onclick="switchFarmScreen('settings', this)">1. 작물 데이터 설정</button>
+            <button class="nav-btn" onclick="switchFarmScreen('planning', this)">2. 영농 계획(심기)</button>
+            <button class="nav-btn" onclick="switchFarmScreen('simulation', this)">3. 수확 시뮬레이션</button>
+        </div>
+
+        <div id="f-screen-settings" class="screen active">
+            <p>작물별 씨앗 가격, 판매 가격, 성장 시간을 설정하세요.</p>
+            <div style="height: 400px; overflow-y: auto;">
+                <table id="farm-data-table">
+                    <thead>
+                        <tr>
+                            <th>작물명</th>
+                            <th>씨앗 가격(원)</th>
+                            <th>판매 가격(원)</th>
+                            <th>성장 시간(초)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="farm-tbody"></tbody>
+                </table>
+            </div>
+            <button class="btn btn-green" onclick="switchFarmScreen('planning')">설정 완료 > 작물 심으러 가기</button>
+        </div>
+
+        <div id="f-screen-planning" class="screen">
+            <p>어떤 작물을 몇 개(몇 구역) 심을지 결정하세요.</p>
+            <div style="height: 400px; overflow-y: auto;">
+                <table id="farm-plan-table">
+                    <thead>
+                        <tr>
+                            <th>작물명</th>
+                            <th>예상 이익/회<br><small>(판매가-씨앗값)</small></th>
+                            <th>성장 시간</th>
+                            <th>심을 개수(구역)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="farm-plan-tbody"></tbody>
+                </table>
+            </div>
+            <div style="text-align: right; margin-top: 10px; font-weight: bold;">
+                총 할당된 구역: <span id="total-planted-count" style="color:var(--success)">0</span>개
+            </div>
+            <button class="btn btn-green" onclick="switchFarmScreen('simulation')">계획 완료 > 시뮬레이션 하기</button>
+        </div>
+
+        <div id="f-screen-simulation" class="screen">
+            <p>설정한 시간 동안 농장을 운영했을 때의 결과를 예측합니다. (재배 -> 수확 -> 재배 반복)</p>
+            <div class="grid-2" style="background:#fff; padding:20px; border-radius:10px; border:1px solid #ddd;">
+                <div>
+                    <label>🌞 농장 운영 시간 (초)</label>
+                    <input type="number" id="farm-sim-duration" value="300" style="width:100%; padding:10px; margin-top:5px;">
+                </div>
+                <div style="display:flex; align-items:center; color:#666; font-size:0.9em;">
+                    * 시간이 길수록 회전율이 높은 작물이 유리할 수 있습니다.
+                </div>
+            </div>
+            
+            <button class="btn btn-green" onclick="runFarmSimulation()" style="margin-top: 20px;">농사 시작!</button>
+
+            <div id="f-sim-result" style="display:none;">
+                <div class="result-box">
+                    <div style="font-size: 1.2em;">🌾 수확 결과 보고서</div>
+                    <div class="stat-grid">
+                        <div class="stat-item">
+                            <div>총 매출</div>
+                            <div class="stat-value farm-value" id="farm-res-revenue">0원</div>
+                        </div>
+                        <div class="stat-item">
+                            <div>총 지출(씨앗)</div>
+                            <div class="stat-value" id="farm-res-cost" style="color:#ff7675;">0원</div>
+                        </div>
+                        <div class="stat-item">
+                            <div>순수익</div>
+                            <div class="stat-value farm-value" id="farm-res-profit">0원</div>
+                        </div>
+                        <div class="stat-item">
+                            <div>총 수확량</div>
+                            <div class="stat-value farm-value" id="farm-res-count">0개</div>
+                        </div>
+                    </div>
+                </div>
+
+                <h3>작물별 상세 내역</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>작물명</th>
+                            <th>심은 수</th>
+                            <th>회전 수</th>
+                            <th>총 수확량</th>
+                            <th>순수익 합계</th>
+                        </tr>
+                    </thead>
+                    <tbody id="farm-res-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // ==========================================
+    // SHARED / NAVIGATION LOGIC
+    // ==========================================
+    function goHome() {
+        document.querySelector('#launcher').style.display = 'block';
+        document.querySelector('#app-burger').classList.remove('active');
+        document.querySelector('#app-farm').classList.remove('active');
+    }
+
+    function startMode(mode) {
+        document.querySelector('#launcher').style.display = 'none';
+        if(mode === 'burger') {
+            document.querySelector('#app-burger').classList.add('active');
+            initBurger();
+        } else {
+            document.querySelector('#app-farm').classList.add('active');
+            initFarm();
+        }
+    }
+
+    // ==========================================
+    // BURGER SIMULATOR LOGIC (기존 로직 유지)
+    // ==========================================
+    let ingredients = [
+        { id: 'bun_1', name: '밀 빵', cat: '가공품', price: 10, color: '#fff3cd' },
+        { id: 'bun_2', name: '브리오슈', cat: '가공품', price: 15, color: '#fff3cd' },
+        { id: 'bun_3', name: '치아바타', cat: '가공품', price: 15, color: '#fff3cd' },
+        { id: 'bun_4', name: '베이글', cat: '가공품', price: 12, color: '#fff3cd' },
+        { id: 'bun_5', name: '머핀', cat: '가공품', price: 12, color: '#fff3cd' },	
+        { id: 'meat_1', name: '콩고기', cat: '고기', price: 10, color: '#ff7675' },
+        { id: 'meat_2', name: '돼지고기', cat: '고기', price: 20, color: '#ff7675' },
+        { id: 'meat_3', name: '소고기', cat: '고기', price: 30, color: '#ff7675' },
+        { id: 'meat_4', name: '닭고기', cat: '고기', price: 15, color: '#ff7675' },
+        { id: 'meat_5', name: '물고기', cat: '고기', price: 15, color: '#ff7675' },
+        { id: 'veg_1', name: '양상추', cat: '채소', price: 5, color: '#55efc4' },
+        { id: 'veg_2', name: '토마토', cat: '채소', price: 5, color: '#55efc4' },
+        { id: 'veg_3', name: '감자', cat: '채소', price: 5, color: '#55efc4' },
+        { id: 'veg_4', name: '당근', cat: '채소', price: 5, color: '#55efc4' },
+        { id: 'veg_5', name: '상추', cat: '채소', price: 5, color: '#55efc4' },
+        { id: 'veg_6', name: '파프리카', cat: '채소', price: 5, color: '#55efc4' },
+        { id: 'veg_7', name: '가지', cat: '채소', price: 5, color: '#55efc4' },
+        { id: 'veg_8', name: '브로콜리', cat: '채소', price: 5, color: '#55efc4' },
+        { id: 'veg_9', name: '콜리플라워', cat: '채소', price: 5, color: '#55efc4' },
+        { id: 'veg_10', name: '청경채', cat: '채소', price: 5, color: '#55efc4' },
+        { id: 'veg_11', name: '아티초크', cat: '채소', price: 8, color: '#55efc4' },
+        { id: 'veg_12', name: '블루베리', cat: '채소', price: 7, color: '#55efc4' },
+        { id: 'veg_13', name: '호박', cat: '채소', price: 10, color: '#55efc4' },
+        { id: 'spi_1', name: '마늘', cat: '향신료', price: 3, color: '#dfe6e9' },
+        { id: 'spi_2', name: '고추', cat: '향신료', price: 3, color: '#dfe6e9' },
+        { id: 'spi_3', name: '깻잎', cat: '향신료', price: 3, color: '#dfe6e9' },
+        { id: 'spi_4', name: '파프리카', cat: '향신료', price: 3, color: '#dfe6e9' },
+        { id: 'spi_5', name: '로즈마리', cat: '향신료', price: 3, color: '#dfe6e9' },
+        { id: 'spi_6', name: '바질', cat: '향신료', price: 3, color: '#dfe6e9' },
+        { id: 'spi_7', name: '박하', cat: '향신료', price: 3, color: '#dfe6e9' },
+        { id: 'spi_8', name: '샬롯', cat: '향신료', price: 3, color: '#dfe6e9' },
+        { id: 'spi_9', name: '캐모마일', cat: '향신료', price: 3, color: '#dfe6e9' }
+    ];
+    let recipes = new Array(10).fill(null);
+    let selectedSlot = 0;
+    let currentBuilder = [];
+
+    function initBurger() {
+        renderIngredientTable();
+        renderRecipeSlots();
+        renderEditorIngredients();
+        updateStackView();
+    }
+
+    // (UI Switching helper for Burger)
+    function switchBurgerScreen(screenName, btn) {
+        document.querySelectorAll('#app-burger .screen').forEach(s => s.classList.remove('active'));
+        document.getElementById('b-screen-' + screenName).classList.add('active');
+        if(btn) {
+            document.querySelectorAll('#app-burger .nav-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        } else {
+            // Auto switch tab visual manually if needed
+            const tabs = document.querySelectorAll('#app-burger .nav-btn');
+            tabs.forEach(t => t.classList.remove('active'));
+            if(screenName === 'settings') tabs[0].classList.add('active');
+            if(screenName === 'recipes') tabs[1].classList.add('active');
+            if(screenName === 'simulation') tabs[2].classList.add('active');
+        }
+    }
+
+    function renderIngredientTable() {
+        const tbody = document.getElementById('ing-tbody');
+        tbody.innerHTML = '';
+        ingredients.forEach((ing, idx) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${ing.cat}</td><td>${ing.name}</td><td><input type="number" value="${ing.price}" onchange="updatePrice(${idx}, this.value)"></td>`;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function updatePrice(idx, val) { ingredients[idx].price = parseInt(val); }
+
+    function renderRecipeSlots() {
+        const container = document.getElementById('recipe-slots');
+        container.innerHTML = '';
+        recipes.forEach((recipe, idx) => {
+            const div = document.createElement('div');
+            div.className = `recipe-card ${selectedSlot === idx ? 'selected' : ''}`;
+            div.onclick = () => selectSlot(idx);
+            if (recipe) {
+                const total = recipe.reduce((sum, i) => sum + i.price, 0);
+                div.innerHTML = `<span style="font-weight:bold;">Slot ${idx+1}</span><span>${recipe.length} 재료</span><span style="color:var(--primary);">${total}원</span><div class="delete-btn" style="position:absolute; top:5px; right:5px; color:red; cursor:pointer;" onclick="event.stopPropagation(); deleteRecipe(${idx})">x</div>`;
+            } else {
+                div.innerHTML = `<span style="color:#aaa;">빈 슬롯<br>${idx+1}</span>`;
+            }
+            container.appendChild(div);
+        });
+    }
+
+    function selectSlot(idx) { selectedSlot = idx; renderRecipeSlots(); currentBuilder = recipes[idx] ? [...recipes[idx]] : []; updateStackView(); }
+    function deleteRecipe(idx) { recipes[idx] = null; if (selectedSlot === idx) currentBuilder = []; renderRecipeSlots(); updateStackView(); }
+    
+    function renderEditorIngredients() {
+        const list = document.getElementById('editor-ing-list');
+        const filter = document.getElementById('cat-filter').value;
+        list.innerHTML = '';
+        ingredients.forEach(ing => {
+            if (filter !== 'all' && ing.cat !== filter) return;
+            const btn = document.createElement('div');
+            btn.style.cssText = `padding:10px; border:1px solid #ddd; border-radius:5px; text-align:center; cursor:pointer; background:${ing.color}; font-size:0.9em;`;
+            btn.innerHTML = `${ing.name}<br><b>${ing.price}원</b>`;
+            btn.onclick = () => { 
+                if (currentBuilder.length >= 10) return alert('최대 10개입니다.');
+                currentBuilder.push(ing); updateStackView(); 
+            };
+            list.appendChild(btn);
+        });
+    }
+
+    function updateStackView() {
+        const stack = document.getElementById('editor-stack');
+        stack.innerHTML = '';
+        let total = 0;
+        if (currentBuilder.length === 0) stack.innerHTML = '<div style="color:#aaa; margin-top:100px;">재료를 추가해주세요</div>';
+        else currentBuilder.forEach((ing, idx) => {
+            const div = document.createElement('div'); div.className = 'layer'; div.style.background = ing.color;
+            div.innerHTML = `${ing.name} (${ing.price}원)`;
+            div.onclick = () => { currentBuilder.splice(idx, 1); updateStackView(); };
+            stack.appendChild(div); total += ing.price;
+        });
+        document.getElementById('current-price').innerText = total;
+    }
+
+    function saveRecipe() { 
+        if(currentBuilder.length === 0) return alert('빈 레시피입니다.');
+        recipes[selectedSlot] = [...currentBuilder]; renderRecipeSlots(); alert(`슬롯 ${selectedSlot+1} 저장 완료`);
+    }
+
+    function runBurgerSimulation() {
+        const activeRecipes = recipes.filter(r => r);
+        if(activeRecipes.length === 0) return alert('레시피가 없습니다.');
+        const duration = parseInt(document.getElementById('sim-duration').value);
+        const regen = parseInt(document.getElementById('sim-regen').value);
+        if(duration<=0 || regen<=0) return alert('시간 오류');
+
+        const customers = Math.floor(duration / regen);
+        let sold=0, revenue=0, map=new Map();
+        recipes.forEach((r,i)=>{ if(r) map.set(i,0); });
+
+        for(let i=0; i<customers; i++){
+            const available = recipes.map((r,idx)=>r?idx:-1).filter(i=>i!==-1);
+            const picked = available[Math.floor(Math.random()*available.length)];
+            const price = recipes[picked].reduce((s,x)=>s+x.price,0);
+            map.set(picked, map.get(picked)+1); sold++; revenue+=price;
+        }
+
+        document.getElementById('b-sim-result').style.display = 'block';
+        document.getElementById('res-customers').innerText = customers + '명';
+        document.getElementById('res-sold').innerText = sold + '개';
+        document.getElementById('res-revenue').innerText = revenue.toLocaleString() + '원';
+        document.getElementById('res-avg').innerText = (sold>0?Math.round(revenue/sold):0).toLocaleString() + '원';
+        
+        const tbody = document.getElementById('res-detail-tbody'); tbody.innerHTML = '';
+        map.forEach((cnt, idx) => {
+            const r = recipes[idx]; const p = r.reduce((s,x)=>s+x.price,0);
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>Slot ${idx+1}</td><td>${p}원</td><td>${cnt}개</td><td>${(p*cnt).toLocaleString()}원</td>`;
+            tbody.appendChild(tr);
+        });
+    }
+
+    // ==========================================
+    // FARM SIMULATOR LOGIC (신규 구현)
+    // ==========================================
+    
+    // 1. 작물 데이터 초기화 (햄버거 재료의 '채소' 카테고리 참조하되, 농장 전용 속성 추가)
+    // 초기 설정: 씨앗값은 판매가의 30% 수준, 성장시간은 임의 설정
+    let farmCrops = [
+        { id: 'crop_1', name: '밀', seedPrice: 2, sellPrice: 5, growthTime: 5, planted: 0 },
+        { id: 'crop_2', name: '토마토', seedPrice: 3, sellPrice: 10, growthTime: 10, planted: 0 },
+        { id: 'crop_3', name: '양상추', seedPrice: 5, sellPrice: 15, growthTime: 15, planted: 0 },
+        { id: 'crop_4', name: '감자', seedPrice: 4, sellPrice: 12, growthTime: 12, planted: 0 },
+        { id: 'crop_5', name: '당근', seedPrice: 3, sellPrice: 10, growthTime: 10, planted: 0 },
+        { id: 'crop_6', name: '파프리카', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_7', name: '가지', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_8', name: '브로콜리', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_9', name: '콜리플라워', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_10', name: '청경채', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_11', name: '파인애플', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_12', name: '아티초크', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_13', name: '블루베리', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_14', name: '호박', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_15', name: '마늘', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_16', name: '고추', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_17', name: '깻잎', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_18', name: '로즈마리', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_19', name: '바질', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_20', name: '박하', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_21', name: '양파', seedPrice: 10, sellPrice: 30, growthTime: 25, planted: 0 },
+        { id: 'crop_22', name: '캐모마일', seedPrice: 15, sellPrice: 40, growthTime: 30, planted: 0 }
+    ];
+
+    function initFarm() {
+        renderFarmSettings();
+        renderFarmPlanning();
+    }
+
+    function switchFarmScreen(screenName, btn) {
+        document.querySelectorAll('#app-farm .screen').forEach(s => s.classList.remove('active'));
+        document.getElementById('f-screen-' + screenName).classList.add('active');
+        
+        if(btn) {
+            document.querySelectorAll('#app-farm .nav-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            btn.classList.add('farm-active'); // Color highlight
+        } else {
+            // Manual tab syncing if needed
+        }
+        
+        if(screenName === 'planning') renderFarmPlanning();
+    }
+
+    // --- Tab 1: Settings ---
+    function renderFarmSettings() {
+        const tbody = document.getElementById('farm-tbody');
+        tbody.innerHTML = '';
+        farmCrops.forEach((crop, idx) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${crop.name}</td>
+                <td><input type="number" value="${crop.seedPrice}" onchange="updateFarmData(${idx}, 'seedPrice', this.value)"></td>
+                <td><input type="number" value="${crop.sellPrice}" onchange="updateFarmData(${idx}, 'sellPrice', this.value)"></td>
+                <td><input type="number" value="${crop.growthTime}" onchange="updateFarmData(${idx}, 'growthTime', this.value)"></td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function updateFarmData(idx, key, val) {
+        farmCrops[idx][key] = parseInt(val);
+    }
+
+    // --- Tab 2: Planning ---
+    function renderFarmPlanning() {
+        const tbody = document.getElementById('farm-plan-tbody');
+        tbody.innerHTML = '';
+        let totalCount = 0;
+
+        farmCrops.forEach((crop, idx) => {
+            const profitPer = crop.sellPrice - crop.seedPrice;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${crop.name}</td>
+                <td style="color:${profitPer > 0 ? 'blue' : 'red'}">${profitPer}원</td>
+                <td>${crop.growthTime}초</td>
+                <td><input type="number" min="0" value="${crop.planted}" onchange="updatePlanted(${idx}, this.value)"></td>
+            `;
+            tbody.appendChild(tr);
+            totalCount += crop.planted;
+        });
+        document.getElementById('total-planted-count').innerText = totalCount;
+    }
+
+    function updatePlanted(idx, val) {
+        let count = parseInt(val);
+        if(count < 0) count = 0;
+        farmCrops[idx].planted = count;
+        
+        // Update total count display
+        let total = farmCrops.reduce((acc, c) => acc + c.planted, 0);
+        document.getElementById('total-planted-count').innerText = total;
+    }
+
+    // --- Tab 3: Simulation ---
+    function runFarmSimulation() {
+        const duration = parseInt(document.getElementById('farm-sim-duration').value);
+        if(duration <= 0) return alert('운영 시간은 0보다 커야 합니다.');
+
+        let totalRevenue = 0;
+        let totalCost = 0;
+        let totalHarvest = 0;
+        const tbody = document.getElementById('farm-res-tbody');
+        tbody.innerHTML = '';
+
+        farmCrops.forEach(crop => {
+            if(crop.planted > 0) {
+                // 사이클 계산: 운영시간 / 성장시간 (소수점 버림 -> 완료된 수확 횟수)
+                const cycles = Math.floor(duration / crop.growthTime);
+                
+                // 해당 작물의 총 수확량 = 심은 개수 * 사이클 수
+                const harvestCount = crop.planted * cycles;
+                
+                // 비용: 심을 때마다 씨앗 값 발생 (재배->수확->재배 반복 가정)
+                // 만약 마지막에 수확 못하고 심기만 한 상태는 제외하려면 cycles 사용
+                // 사이클만큼 심고 수확했으므로 비용도 cycles만큼 발생
+                const cost = crop.seedPrice * crop.planted * cycles;
+                const revenue = crop.sellPrice * harvestCount;
+                const profit = revenue - cost;
+
+                totalRevenue += revenue;
+                totalCost += cost;
+                totalHarvest += harvestCount;
+
+                if(cycles > 0) {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${crop.name}</td>
+                        <td>${crop.planted}구역</td>
+                        <td>${cycles}회</td>
+                        <td>${harvestCount}개</td>
+                        <td style="font-weight:bold; color:${profit>=0?'blue':'red'}">${profit.toLocaleString()}원</td>
+                    `;
+                    tbody.appendChild(tr);
+                }
+            }
+        });
+
+        document.getElementById('f-sim-result').style.display = 'block';
+        document.getElementById('farm-res-revenue').innerText = totalRevenue.toLocaleString() + '원';
+        document.getElementById('farm-res-cost').innerText = totalCost.toLocaleString() + '원';
+        
+        const totalProfit = totalRevenue - totalCost;
+        const profitEl = document.getElementById('farm-res-profit');
+        profitEl.innerText = totalProfit.toLocaleString() + '원';
+        profitEl.style.color = totalProfit >= 0 ? 'var(--success)' : '#ff7675';
+
+        document.getElementById('farm-res-count').innerText = totalHarvest + '개';
+        
+        if(totalHarvest === 0) {
+            tbody.innerHTML = '<tr><td colspan="5">수확된 작물이 없습니다. 시간을 늘리거나 더 많이 심어보세요!</td></tr>';
+        }
+    }
+
+</script>
+
+</body>
+</html>
